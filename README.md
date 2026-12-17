@@ -1,4 +1,4 @@
-# Flight Delay Analyzer (MITS SIP 2026 — Team 5)
+# Flight Delay Analyzer (MITS SIP 2026 - Team 5)
 
 Pre-departure US domestic flight delay prediction system built on the **2015 US DOT Flight Delays & Cancellations** dataset (`5.82M` flights, `14` airlines, `322` airports).
 
@@ -7,8 +7,8 @@ Pre-departure US domestic flight delay prediction system built on the **2015 US 
 ## Project Architecture
 
 - **Dual Pre-Departure Horizons (Zero Leakage):**
-  - **Horizon A — User Perspective (Schedule-Ahead):** Uses only airline, route, date, scheduled departure/arrival, distance, airport coordinates, published congestion banks, and 7-day lagged past priors.
-  - **Horizon B — Industry Perspective (Day-of-Ops, `T - 120 min`):** Adds strictly pre-departure aircraft rotation features (`AIRCRAFT_LEG_NUM_TODAY`, `SCHED_TURNAROUND_MIN`, `PREV_LEG_KNOWN`, `PREV_LEG_ARR_DELAY`, `PREV_LEG_OVERDUE`).
+  - **Horizon A - User Perspective (Schedule-Ahead):** Uses only airline, route, date, scheduled departure/arrival, distance, airport coordinates, published congestion banks, and 7-day lagged past priors.
+  - **Horizon B - Industry Perspective (Day-of-Ops, `T - 120 min`):** Adds strictly pre-departure aircraft rotation features (`AIRCRAFT_LEG_NUM_TODAY`, `SCHED_TURNAROUND_MIN`, `PREV_LEG_KNOWN`, `PREV_LEG_ARR_DELAY`, `PREV_LEG_OVERDUE`).
 - **Dual Targets (Completed Flights — Option A):**
   - **Target A:** Expected arrival delay in minutes (`LGBMRegressor`)
   - **Target B:** Probability of arriving `> 15` minutes late (`LGBMClassifier`) with selectable alert sensitivity (`0.131` High Recall / `0.220` Balanced / `0.350` High Confidence)
