@@ -3,6 +3,7 @@ data/airports.csv
 data/flights.csv
 data/reference/
 data/processed/*.parquet
+model/*.joblib
 notebooks/
 docs/
 .git/

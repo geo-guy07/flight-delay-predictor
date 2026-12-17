@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flight Delay Analyzer · MITS SIP 2026</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1d4ed8;
+      --ok-bg: #ecfdf5; --ok-fg: #065f46;
+      --warn-bg: #fffbeb; --warn-fg: #92400e;
+      --bad-bg: #fef2f2; --bad-fg: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 20px 48px; }
+    h1 { margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 4px 0 18px; }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+    .tab-btn {
+      background: none; border: none; padding: 10px 16px; cursor: pointer;
+      font-size: 0.94rem; font-weight: 600; color: var(--muted);
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.08rem; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    select, input[type="date"], input[type="time"], input[type="number"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+      font-size: 0.9rem; background: #fff; color: var(--text);
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .field { margin-bottom: 12px; }
+    .radio-row { display: flex; gap: 16px; margin-bottom: 14px; font-size: 0.9rem; }
+    .radio-row label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 0; cursor: pointer; }
+    .ops-box {
+      border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px;
+      display: none;
+    }
+    .metrics3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+    .metric-label { font-size: 0.78rem; color: var(--muted); }
+    .metric-val { font-size: 1.55rem; font-weight: 700; margin-top: 2px; }
+    .bar-bg { background: #e2e8f0; border-radius: 6px; height: 10px; overflow: hidden; margin: 8px 0 12px; }
+    .bar-fill { background: var(--accent); height: 100%; transition: width 0.2s ease; }
+    .alert { padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; }
+    .alert.low { background: var(--ok-bg); color: var(--ok-fg); }
+    .alert.moderate { background: var(--warn-bg); color: var(--warn-fg); }
+    .alert.high { background: var(--bad-bg); color: var(--bad-fg); }
+    .ctx-row { display: grid; grid-template-columns: 140px 1fr 48px; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 0.85rem; }
+    .ctx-track { background: #f1f5f9; border-radius: 4px; height: 18px; overflow: hidden; }
+    .ctx-fill { background: var(--accent); height: 100%; border-radius: 4px; }
+    .ctx-fill.avg { background: #94a3b8; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-bottom: 14px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    img.fig { width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; background: #fff; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Flight Delay Analyzer</h1>
+  <div class="sub">MITS SIP 2026 · Team 5 | Pre-departure delay prediction trained on 2015 US DOT records (5.82M flights)</div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('pred', this)">Predictor</button>
+    <button class="tab-btn" onclick="openTab('perf', this)">Model Evaluation</button>
+    <button class="tab-btn" onclick="openTab('eda', this)">EDA &amp; Error Analysis</button>
+  </div>
+
+  <div id="tab-pred" class="tab-pane active">
+    <div class="grid">
+      <div class="card">
+        <h2>Flight Parameters</h2>
+        <div class="radio-row">
+          <label><input type="radio" name="horizon" value="user" checked onchange="toggleHorizon()"> User (Schedule-Ahead)</label>
+          <label><input type="radio" name="horizon" value="industry" onchange="toggleHorizon()"> Industry Ops (2h Pre-Departure)</label>
+        </div>
+
+        <div class="field">
+          <label for="airline">Airline</label>
+          <select id="airline" onchange="runPredict()"></select>
+        </div>
+
+        <div class="row2">
+          <div>
+            <label for="origin">Origin</label>
+            <select id="origin" onchange="onOriginChange()"></select>
+          </div>
+          <div>
+            <label for="dest">Destination</label>
+            <select id="dest" onchange="onRouteChange()"></select>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div>
+            <label for="flightDate">Date</label>
+            <input type="date" id="flightDate" value="2015-12-18" min="2015-01-01" max="2026-12-31" onchange="runPredict()" />
+          </div>
+          <div>
+            <label for="depTime">Scheduled Departure</label>
+            <input type="time" id="depTime" value="18:30" onchange="runPredict()" />
+          </div>
+        </div>
+
+        <div class="row2">
+          <div>
+            <label for="distance">Distance (miles)</label>
+            <input type="number" id="distance" min="30" max="5500" value="733" onchange="runPredict()" />
+          </div>
+          <div>
+            <label for="schedTime">Scheduled Time (min)</label>
+            <input type="number" id="schedTime" min="20" max="700" value="135" onchange="runPredict()" />
+          </div>
+        </div>
+
+        <div id="opsBox" class="ops-box">
+          <label style="margin-bottom:8px;">Aircraft Rotation (T - 120 min)</label>
+          <div class="row2">
+            <div>
+              <label for="legNum">Leg # Today</label>
+              <input type="number" id="legNum" min="1" max="10" value="3" onchange="runPredict()" />
+            </div>
+            <div>
+              <label for="turnMin">Turnaround (min)</label>
+              <input type="number" id="turnMin" min="20" max="720" value="55" onchange="runPredict()" />
+            </div>
+          </div>
+          <div class="row2">
+            <label><input type="checkbox" id="hasPrior" checked onchange="runPredict()"> Prior Leg Today</label>
+            <label><input type="checkbox" id="prevKnown" checked onchange="runPredict()"> Prior Leg Landed</label>
+          </div>
+          <div class="field">
+            <label for="prevDelay">Prior Leg Arrival Delay (min): <span id="prevDelayVal">28</span></label>
+            <input type="range" id="prevDelay" min="-40" max="240" value="28" style="width:100%;" oninput="document.getElementById('prevDelayVal').textContent=this.value; runPredict()" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="threshold">Alert Threshold</label>
+          <select id="threshold" onchange="runPredict()">
+            <option value="0.188">High Recall (0.188)</option>
+            <option value="0.220" selected>Balanced (0.220)</option>
+            <option value="0.350">High Confidence (0.350)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2 id="routeTitle">ORD → LGA</h2>
+          <div id="routeSub" class="muted">Loading schedule details...</div>
+
+          <div class="metrics3">
+            <div>
+              <div class="metric-label">Expected Delay (Target A)</div>
+              <div id="mDelay" class="metric-val">--</div>
+            </div>
+            <div>
+              <div class="metric-label">Late &gt;15m Risk (Target B)</div>
+              <div id="mProb" class="metric-val">--</div>
+            </div>
+            <div>
+              <div class="metric-label">Carrier Cancel Rate</div>
+              <div id="mCancel" class="metric-val">--</div>
+            </div>
+          </div>
+
+          <div class="muted" id="probLine">Predicted delay probability</div>
+          <div class="bar-bg"><div id="probBar" class="bar-fill" style="width:0%"></div></div>
+          <div id="riskAlert" class="alert low">Waiting for prediction...</div>
+          <div id="baselineNote" class="muted" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Historical Congestion Context (Strictly Past Priors)</h2>
+          <div id="ctxBars"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-perf" class="tab-pane">
+    <div class="card">
+      <h2>Month 12 Untouched Test Evaluation (469,717 Flights)</h2>
+      <div class="row2">
+        <div>
+          <label>Target A — Arrival Delay (Minutes)</label>
+          <div id="regTable"></div>
+        </div>
+        <div>
+          <label>Target B — Late &gt; 15 Min Classification</label>
+          <div id="clsTable"></div>
+        </div>
+      </div>
+      <div class="muted">
+        Note on Thresholds: 80.13% of Month 12 flights are on-time (Dummy accuracy = 80.13%, recall = 0%).
+        F1-optimal cutoffs (0.188 User / 0.197 Industry) achieve 61.7%–68.2% accuracy with 45%–51% delay recall; cutoffs 0.35–0.50 restore 80.1%–80.8% accuracy.
+      </div>
+    </div>
+    <img class="fig" src="/figures/07_threshold_and_decile_lift.png" alt="Threshold Tradeoff and Decile Risk Lift" />
+    <img class="fig" src="/figures/08_shap_feature_importance.png" alt="TreeSHAP Global Feature Importance" />
+  </div>
+
+  <div id="tab-eda" class="tab-pane">
+    <div class="card">
+      <h2>Full-Year EDA &amp; Operational Recommendations</h2>
+      <ul>
+        <li><strong>Delay Causes:</strong> Late Aircraft (39.84%), Airline (32.20%), and Air System (22.88%) drive 94.92% of delay minutes; Weather drives 54.35% of cancellations.</li>
+        <li><strong>Diurnal Cascade:</strong> Late rates rise from 6.9% at 05:00 to 25.5% at 20:00.</li>
+        <li><strong>Ops Actions:</strong> Protect afternoon turnaround buffers on Leg 3+ aircraft, use dual alert thresholds for Ops vs. passengers, and de-peak 17:00–20:00 banks at LGA, SFO, ORD, and JFK.</li>
+      </ul>
+    </div>
+    <img class="fig" src="/figures/02_delay_causes_breakdown.png" alt="Delay Causes Breakdown" />
+    <img class="fig" src="/figures/03_airline_delays.png" alt="Airline Delays" />
+    <img class="fig" src="/figures/05_temporal_delay_patterns.png" alt="Temporal Delay Patterns" />
+    <img class="fig" src="/figures/09_error_analysis_airline_hour.png" alt="Error Analysis by Airline and Hour" />
+  </div>
+</div>
+
+<script>
+let META = null;
+
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function toggleHorizon() {
+  const h = document.querySelector('input[name="horizon"]:checked').value;
+  document.getElementById('opsBox').style.display = (h === 'industry') ? 'block' : 'none';
+  runPredict();
+}
+
+function onOriginChange() {
+  const orig = document.getElementById('origin').value;
+  const destSel = document.getElementById('dest');
+  const dests = Object.keys(META.routes[orig] || {}).filter(d => META.airports[d]).sort();
+  const prev = destSel.value;
+  destSel.innerHTML = dests.map(d => `<option value="${d}">${d} — ${META.airports[d].city}</option>`).join('');
+  destSel.value = dests.includes(prev) ? prev : (dests.includes('LGA') ? 'LGA' : dests[0]);
+  onRouteChange();
+}
+
+function onRouteChange() {
+  const orig = document.getElementById('origin').value;
+  const dest = document.getElementById('dest').value;
+  const pair = (META.routes[orig] || {})[dest] || [800, 130];
+  document.getElementById('distance').value = pair[0];
+  document.getElementById('schedTime').value = pair[1];
+  runPredict();
+}
+
+function renderTable(elId, obj, cols) {
+  const rows = Object.entries(obj);
+  let html = '<table><thead><tr><th>Model</th>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+  for (const [k, v] of rows) {
+    html += `<tr><td><strong>${k}</strong></td>` + cols.map(c => `<td>${v[c] ?? ''}</td>`).join('') + '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById(elId).innerHTML = html;
+}
+
+async function runPredict() {
+  if (!META) return;
+  const horizon = document.querySelector('input[name="horizon"]:checked').value;
+  const airline = document.getElementById('airline').value;
+  const origin = document.getElementById('origin').value;
+  const dest = document.getElementById('dest').value;
+  const flight_date = document.getElementById('flightDate').value;
+  const dep_time = document.getElementById('depTime').value;
+  const distance = parseInt(document.getElementById('distance').value || '800', 10);
+  const sched_time = parseInt(document.getElementById('schedTime').value || '130', 10);
+  const threshold = parseFloat(document.getElementById('threshold').value);
+
+  const payload = {
+    horizon, airline, origin, dest, flight_date, dep_time, distance, sched_time, threshold,
+    leg_num: parseInt(document.getElementById('legNum').value || '3', 10),
+    has_prior_leg: document.getElementById('hasPrior').checked,
+    turnaround_min: parseFloat(document.getElementById('turnMin').value || '55'),
+    prev_leg_known: document.getElementById('prevKnown').checked,
+    prev_leg_delay: parseFloat(document.getElementById('prevDelay').value || '28'),
+    prev_leg_overdue: true,
+  };
+
+  const res = await fetch('/api/predict', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+
+  const o = META.airports[origin], d = META.airports[dest];
+  document.getElementById('routeTitle').textContent = `${origin} → ${dest} · ${META.airlines[airline].name}`;
+  document.getElementById('routeSub').textContent =
+    `${o.city}, ${o.state} (${dep_time}) to ${d.city}, ${d.state} (${data.context.arr_time}) · ${distance.toLocaleString()} mi · ${sched_time} min · ${flight_date}`;
+
+  const sign = data.expected_delay_min >= 0 ? '+' : '';
+  document.getElementById('mDelay').textContent = `${sign}${data.expected_delay_min.toFixed(1)} min`;
+  const pct = (data.late_probability * 100).toFixed(1);
+  document.getElementById('mProb').textContent = `${pct}%`;
+  document.getElementById('mCancel').textContent = `${data.cancel_rate_pct.toFixed(2)}%`;
+
+  document.getElementById('probLine').textContent = `Predicted delay probability: ${pct}% (alert cutoff: ${(threshold*100).toFixed(1)}%)`;
+  document.getElementById('probBar').style.width = `${Math.min(100, data.late_probability * 100)}%`;
+
+  const alertEl = document.getElementById('riskAlert');
+  alertEl.className = 'alert ' + data.risk_level;
+  if (data.risk_level === 'high') {
+    alertEl.textContent = `High Delay Warning — Predicted risk (${pct}%) exceeds 30%.`;
+  } else if (data.risk_level === 'moderate') {
+    alertEl.textContent = `Delay Alert — Predicted risk (${pct}%) exceeds ${(threshold*100).toFixed(1)}% cutoff.`;
+  } else {
+    alertEl.textContent = `Low Delay Risk — Predicted risk (${pct}%) is below ${(threshold*100).toFixed(1)}% cutoff.`;
+  }
+
+  document.getElementById('baselineNote').textContent = (horizon === 'industry')
+    ? `Schedule-Ahead baseline for this flight: ${data.user_baseline_delay_min >= 0 ? '+' : ''}${data.user_baseline_delay_min.toFixed(1)} min expected delay, ${(data.user_baseline_probability * 100).toFixed(1)}% late probability.`
+    : '';
+
+  const items = [
+    [`Route (${origin}-${dest})`, data.context.route_late_pct, false],
+    [`Origin (${origin})`, data.context.origin_late_pct, false],
+    [`Destination (${dest})`, data.context.dest_late_pct, false],
+    [`Carrier (${airline})`, data.context.airline_late_pct, false],
+    ['2015 National Avg', data.context.national_avg_pct, true],
+  ].sort((a, b) => b[1] - a[1]);
+
+  const maxV = Math.max(35, ...items.map(x => x[1]));
+  document.getElementById('ctxBars').innerHTML = items.map(([lbl, val, isAvg]) => `
+    <div class="ctx-row">
+      <div>${lbl}</div>
+      <div class="ctx-track"><div class="ctx-fill ${isAvg ? 'avg' : ''}" style="width:${(val/maxV*100).toFixed(1)}%"></div></div>
+      <div style="text-align:right;font-weight:600;">${val.toFixed(1)}%</div>
+    </div>
+  `).join('');
+}
+
+async function init() {
+  const res = await fetch('/api/meta');
+  META = await res.json();
+
+  const alCodes = Object.keys(META.airlines).sort();
+  const alSel = document.getElementById('airline');
+  alSel.innerHTML = alCodes.map(c => `<option value="${c}">${c} — ${META.airlines[c].name}</option>`).join('');
+  alSel.value = alCodes.includes('AA') ? 'AA' : alCodes[0];
+
+  const origCodes = Object.keys(META.routes).filter(c => META.airports[c]).sort();
+  const origSel = document.getElementById('origin');
+  origSel.innerHTML = origCodes.map(c => `<option value="${c}">${c} — ${META.airports[c].city}</option>`).join('');
+  origSel.value = origCodes.includes('ORD') ? 'ORD' : origCodes[0];
+  onOriginChange();
+
+  renderTable('regTable', META.metrics.test_regression, ['MAE', 'RMSE', 'R2']);
+  renderTable('clsTable', META.metrics.test_classification, ['PR_AUC', 'ROC_AUC', 'Accuracy', 'F1']);
+}
+
+init();
+</script>
+</body>
+</html>

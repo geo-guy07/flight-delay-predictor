@@ -18,9 +18,12 @@ Pre-departure US domestic flight delay prediction system built on the **2015 US 
 ## Repository Structure
 
 ```text
-├── app.py                              # Streamlit interactive demo (User & Industry modes)
-├── Dockerfile                          # Production container (Streamlit on port 8501)
-├── requirements.txt                    # Minimal inference & UI dependencies
+├── app.py                              # Local Streamlit interactive demo (User & Industry modes)
+├── server.py                           # Lightweight FastAPI server for Docker deployment
+├── static/index.html                   # Single-page UI served by FastAPI
+├── Dockerfile                          # Production container (FastAPI + LightGBM boosters on port 8000)
+├── requirements.txt                    # Local Streamlit + notebook inference dependencies
+├── requirements-docker.txt             # Minimal Docker dependencies (no Streamlit/PyArrow/scikit-learn)
 ├── docs/
 │   └── leakage_audit.md                # Full 31-column leakage audit across both horizons
 ├── model/
@@ -64,18 +67,18 @@ streamlit run app.py
 
 ---
 
-## Docker Deployment (Server Port `8005` → App Port `8501`)
+## Docker Deployment (Server Port `8005` → App Port `8000`)
 
-This project uses a standalone **`Dockerfile`** (no `docker-compose.yml`). Only `app.py`, `model/`, `data/processed/feature_spec.json`, and `reports/figures/` are copied into the image (raw CSVs and large `.parquet` files are excluded via `.dockerignore`).
+This project uses a standalone **`Dockerfile`** (no `docker-compose.yml`). To fit comfortably inside tight server disk limits, the container serves `server.py` + `static/index.html` using native LightGBM `.txt` boosters (`requirements-docker.txt`).
 
 ### Build & Run Locally to Test
 ```bash
 docker build -t team5-flight-delay .
-docker run -d --name team5-flight-delay -p 127.0.0.1:8005:8501 --restart unless-stopped team5-flight-delay
+docker run -d --name team5-flight-delay -p 127.0.0.1:8005:8000 --restart unless-stopped team5-flight-delay
 ```
 
 ### Deploy on the MITS SIP Server (`<your-domain>`)
-1. SSH into the server (or copy the repo via `git clone` / `scp`):
+1. SSH into the server:
    ```bash
    ssh <user>@<server-ip>
    ```
@@ -83,11 +86,11 @@ docker run -d --name team5-flight-delay -p 127.0.0.1:8005:8501 --restart unless-
    ```bash
    docker build -t team5-flight-delay .
    docker rm -f team5-flight-delay 2>/dev/null || true
-   docker run -d --name team5-flight-delay -p 127.0.0.1:8005:8501 --restart unless-stopped team5-flight-delay
+   docker run -d --name team5-flight-delay -p 127.0.0.1:8005:8000 --restart unless-stopped team5-flight-delay
    ```
 3. Verify the container is healthy:
    ```bash
    docker ps
-   curl -I http://127.0.0.1:8005/_stcore/health
+   curl -I http://127.0.0.1:8005/health
    ```
    Then open **https://<your-domain>**.
