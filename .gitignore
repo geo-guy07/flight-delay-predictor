@@ -1,0 +1,18 @@
+# Large raw & processed datasets (exceed GitHub 100 MB limit; see README to regenerate)
+data/flights.csv
+data/processed/*.parquet
+
+# Python & Jupyter caches
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db

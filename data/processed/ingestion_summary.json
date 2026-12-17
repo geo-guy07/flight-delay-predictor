@@ -1,0 +1,15 @@
+{
+  "raw_rows": 5819079,
+  "columns": 31,
+  "memory_mb_compressed": 517.97,
+  "parquet_mb": 141.2,
+  "october_ids_mapped": 307,
+  "unmatched_origin_after_fix": 0,
+  "unmatched_dest_after_fix": 0,
+  "cancelled_count": 89884,
+  "diverted_count": 15187,
+  "completed_count": 5714008,
+  "completed_late_gt_15_rate": 0.179121,
+  "completed_arrival_delay_mean": 4.4071,
+  "completed_arrival_delay_median": -5.0
+}
