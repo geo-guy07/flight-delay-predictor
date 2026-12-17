@@ -4,7 +4,26 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import sys
+import types
 from pathlib import Path
+
+try:
+    import scipy.sparse  # noqa: F401
+except ImportError:
+    _sp = types.ModuleType("scipy")
+    _sps = types.ModuleType("scipy.sparse")
+
+    class _SparseDummy:
+        pass
+
+    _sps.issparse = lambda x: False
+    _sps.csr_matrix = _SparseDummy
+    _sps.csc_matrix = _SparseDummy
+    _sps.spmatrix = _SparseDummy
+    _sp.sparse = _sps
+    sys.modules["scipy"] = _sp
+    sys.modules["scipy.sparse"] = _sps
 
 import lightgbm as lgb
 import numpy as np

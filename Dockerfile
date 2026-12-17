@@ -11,7 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements-docker.txt .
-RUN TMPDIR=/tmp pip install --no-cache-dir -r requirements-docker.txt && rm -rf /tmp/*
+RUN TMPDIR=/tmp pip install --no-cache-dir fastapi uvicorn numpy && \
+    TMPDIR=/tmp pip install --no-cache-dir --no-deps "lightgbm>=4.5.0" && \
+    rm -rf /tmp/*
 
 COPY server.py .
 COPY static/ ./static/
