@@ -1,0 +1,11 @@
+data/airlines.csv
+data/airports.csv
+data/flights.csv
+data/reference/
+data/processed/*.parquet
+notebooks/
+docs/
+.git/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
