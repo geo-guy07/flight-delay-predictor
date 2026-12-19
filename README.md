@@ -10,8 +10,25 @@ Pre-departure US domestic flight delay prediction system built on the **2015 US 
   - **Horizon A - User Perspective (Schedule-Ahead):** Uses only airline, route, date, scheduled departure/arrival, distance, airport coordinates, published congestion banks, and 7-day lagged past priors.
   - **Horizon B - Industry Perspective (Day-of-Ops, `T - 120 min`):** Adds strictly pre-departure aircraft rotation features (`AIRCRAFT_LEG_NUM_TODAY`, `SCHED_TURNAROUND_MIN`, `PREV_LEG_KNOWN`, `PREV_LEG_ARR_DELAY`, `PREV_LEG_OVERDUE`).
 - **Dual Targets (Completed Flights — Option A):**
-  - **Target A:** Expected arrival delay in minutes (`LGBMRegressor`)
-  - **Target B:** Probability of arriving `> 15` minutes late (`LGBMClassifier`) with selectable alert sensitivity (`0.131` High Recall / `0.220` Balanced / `0.350` High Confidence)
+  - **Target A:** Expected arrival delay in minutes (`LGBMRegressor` with Huber loss, `alpha = 15.0`)
+  - **Target B:** Probability of arriving `> 15` minutes late (`LGBMClassifier`) with selectable alert sensitivity (`0.188` High Recall / `0.220` Balanced / `0.350` High Confidence)
+
+---
+
+## Key Results (Untouched Month 12 Test · `469,717` Flights)
+
+| Target A (Regression) | MAE (min) | RMSE (min) | $R^2$ |
+| :--- | :---: | :---: | :---: |
+| `Dummy_Median` | `21.455` | `45.887` | `-0.0621` |
+| `User_Compact16_Huber` | `21.212` | `45.302` | `-0.0352` |
+| **`Industry_Compact21_Huber`** | **`20.707`** | **`44.248`** | **`+0.0125`** |
+
+| Target B (Late > 15 Min) | Threshold | PR-AUC | ROC-AUC | Recall | Accuracy |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `Dummy_MostFreq` | `0.500` | `0.1987` | `0.5000` | `0.0000` | `80.13%` |
+| `User_Compact16_F1` | `0.188` | `0.2659` | `0.6128` | **`51.47%`** | `61.74%` |
+| **`Industry_Compact21_F1`** | `0.197` | **`0.3416`** | **`0.6459`** | `45.42%` | `68.17%` |
+| `Industry_Compact21_Thr0.50` | `0.500` | `0.3416` | `0.6459` | `5.16%` | **`80.83%`** *(Precision `75.56%`)* |
 
 ---
 
@@ -27,12 +44,10 @@ Pre-departure US domestic flight delay prediction system built on the **2015 US 
 ├── docs/
 │   └── leakage_audit.md                # Full 31-column leakage audit across both horizons
 ├── model/
-│   ├── best_target_a_user.joblib       # Trained Target A (Horizon A) LightGBM model
-│   ├── best_target_b_user.joblib       # Trained Target B (Horizon A) LightGBM model
-│   ├── best_target_a_industry.joblib   # Trained Target A (Horizon B) LightGBM model
-│   ├── best_target_b_industry.joblib   # Trained Target B (Horizon B) LightGBM model
-│   ├── app_reference.json              # Lightweight 668 KB route/prior lookup for demo
-│   └── metrics_summary.json            # Validation & Month 12 Test benchmarks
+│   ├── best_target_*_{user,industry}.joblib  # Trained LightGBM models (notebooks / local Streamlit)
+│   ├── best_target_*_{user,industry}.txt     # Exported native LightGBM boosters (Docker inference)
+│   ├── app_reference.json                    # Lightweight 668 KB route/prior lookup for demo
+│   └── metrics_summary.json                  # Validation & Month 12 Test benchmarks
 ├── notebooks/
 │   ├── 01_data_loading_and_audit.ipynb
 │   ├── 02_eda_and_delay_causes.ipynb

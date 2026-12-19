@@ -52,6 +52,13 @@ Analyzing all `5,819,078` rows revealed five operational drivers:
 - **Class weighting (`scale_pos_weight`):** Testing balanced weighting degraded both PR-AUC (`0.2205 → 0.1903` Val) and Brier calibration (`0.1226 → 0.1265`), confirming unweighted probability estimation + Validation threshold tuning is superior.
 - **Huber Loss for Target A:** Switching from L2 to Huber (`alpha=15.0`) prevented extreme `+1971` min outliers from pulling predictions up, beating `Dummy_Median` on Test MAE (`21.21` / `20.71` vs `21.46`).
 
+### Why Each Model Underperformed or Failed (Diagnostic Comparison)
+- **`Dummy` Baselines:** Always predicting `-5m` / `On-Time` yields `80.13%` Test accuracy with **`0.00` recall** and **`-0.0621` $R^2$**, proving accuracy alone is an artifact of the `80.1%` majority class.
+- **`Ridge` & `LogisticRegression`:** Linear models treat schedule features additively and cannot learn non-linear interaction effects (e.g., `18:00` departure *specifically* at `SFO`/`LGA`, or tight turnaround `<50m` *when* the prior leg is delayed), causing `Ridge` Test MAE (`22.158m`) to underperform `Dummy_Median` (`21.455m`).
+- **`LightGBM L2` & `XGBoost L2` (Target A):** Minimizing squared error (`RMSE`) forces trees to pull predictions upward toward the right-skewed mean (`+4.61m`) to avoid large squared penalties on rare `+500 to +1971m` storm delays — hurting Val/Test **MAE** (`18.59m` Val / `23.73m` Test). Switching to **Huber loss (`alpha=15`)** fixed this outlier pull and beat `Dummy_Median` (`21.21m` User / `20.71m` Industry).
+- **Full `40/45` Features vs `Compact 16/21`:** Raw integer `MONTH` (`1..10` in Train) caused LightGBM to split on `MONTH > 8`, projecting Sept–Oct's calm `~12%` rate onto December's `19.9%` peak and halting early at `51–55` trees. Removing raw `MONTH` (keeping `MONTH_SIN/COS`) and overlapping priors let trees train to `107–129` rounds and lifted F1-optimal accuracy by **`+14` points**.
+- **`scale_pos_weight` (Balanced Weighting):** Stopped at `iter=1` and degraded both Val PR-AUC (`0.2205 → 0.1903`) and Brier calibration (`0.1226 → 0.1265`) because probability reweighting distorted log-loss early stopping without adding ranking signal.
+
 ### Results on Untouched Month 12 Test (`469,717` Flights)
 
 | Target A Model | MAE (min) | RMSE (min) | $R^2$ | P90 Abs Error |
